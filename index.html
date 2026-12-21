@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git 놀이터 — 눌러 보며 익히는 커밋과 브랜치</title>
+<meta name="claude:search" content="버튼을 눌러 Git의 add, commit, push, pull과 브랜치 만들기·전환·병합을 체험하는 한국어 연습장이에요. 커밋이 점으로, 브랜치가 색깔 갈래로 그려지는 그래프와 작업 폴더·스테이징·로컬·GitHub 네 칸에서 파일 변경이 어떻게 옮겨 가는지 보여 줘요. 파란 바탕에 남색 창과 노란 강조를 쓴 레트로 픽셀 스타일의 Git 시뮬레이터예요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+:root{
+  color-scheme:light;
+  --blue:#0B4FCB;--org:#E8794A;--org-deep:#B84A1A;--ink:#2B1600;--brown:#6B3A12;--navy:#3A1F0B;--navy-deep:#2B1600;--sky:#CFE0FF;--yellow:#FFD84D;--yellow-ink:#241B00;--orange:#E8794A;--paper:#FFFFFF;--paper2:#FFF6DC;
+  --teal:#2F7D6D;--teal-soft:#E2F2EE;--danger:#B3261E;--danger-soft:#FBE8E8;
+  --text:var(--ink);--muted:var(--brown);--line:rgba(58,31,11,.25);
+  --mono:"IBM Plex Mono","IBM Plex Sans KR",ui-monospace,Menlo,monospace;
+  --pixel:"Galmuri11","IBM Plex Mono",ui-monospace,monospace;
+  --shadow:5px 5px 0 var(--navy-deep);
+}
+.win{--text:var(--navy);--muted:#8A5A2E;--line:#EBCB8B;color:var(--text)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--yellow);color:var(--text);font-family:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;font-size:16px;line-height:1.6;word-break:keep-all;overflow-wrap:break-word;overflow-x:clip}
+h1,h2,h3{font-family:var(--pixel);font-weight:400;line-height:1.25;margin:0}
+code,.mono{font-family:var(--mono)}
+:focus-visible{outline:3px solid var(--org-deep);outline-offset:2px}
+a{color:var(--org-deep);text-underline-offset:3px}
+
+.top{position:sticky;top:0;z-index:20;background:var(--org);border-bottom:3px solid var(--navy)}
+.top-in{max-width:1240px;margin:0 auto;padding:.55rem 1.1rem;display:flex;align-items:center;gap:1rem}
+.brand{font-family:var(--pixel);color:var(--ink);text-decoration:none;white-space:nowrap}
+.brand span{color:#fff}
+.where{margin-left:auto;font-family:var(--mono);font-size:.82rem;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.where b{color:#fff;font-weight:500}
+
+main{max-width:1240px;margin:0 auto;padding:0 1.1rem 3rem}
+.hero{padding:1.8rem 0 1.2rem;display:flex;flex-wrap:wrap;gap:.4rem 2rem;align-items:end;justify-content:space-between}
+.cmd{font-family:var(--mono);color:var(--brown);font-size:.9rem;margin:0 0 .5rem}
+.cur{display:inline-block;width:.6rem;height:1.05rem;background:var(--org);vertical-align:-.15rem;margin-left:.2rem;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.hero h1{font-size:clamp(2rem,6vw,3rem)}
+.hero .sub{color:var(--brown);margin:.4rem 0 0;max-width:40rem}
+.hint{background:var(--org);color:var(--ink);border:2px solid var(--navy);box-shadow:4px 4px 0 var(--navy-deep);padding:.55rem .9rem;font-weight:500;max-width:30rem}
+.hint>b:first-child{font-family:var(--pixel);font-weight:400;margin-right:.4rem}
+
+/* 창 */
+.win{background:var(--paper);border:2px solid var(--navy);box-shadow:var(--shadow);margin:0 0 1.4rem}
+#desk>.blk{margin:0 0 1.6rem}
+.blk>.tb{gap:.6rem}
+.tb .ctl{margin-left:auto}
+.mv{display:flex;gap:.25rem;flex:none}
+.mv button{font:inherit;font-size:.78rem;background:#FFE3C9;color:var(--ink);border:1px solid var(--ink);min-width:32px;min-height:30px;padding:0 .45rem;cursor:pointer}
+.mv button:hover{background:#fff}
+.mv .grip{cursor:grab;touch-action:none}
+.blk.dragging{outline:3px dashed var(--ink);outline-offset:4px;opacity:.9}
+.blk.dragging .grip{cursor:grabbing}
+.blk.moved{animation:mv .45s}
+@keyframes mv{from{outline:3px solid var(--org-deep);outline-offset:4px}}
+.zbar{margin-bottom:1rem;border:2px solid var(--navy);box-shadow:var(--shadow)}
+.resetlay{font:inherit;font-family:var(--mono);font-size:.78rem;background:transparent;color:var(--ink);border:1px solid var(--ink);padding:.15rem .6rem;min-height:32px;cursor:pointer;white-space:nowrap}
+.resetlay:hover{background:#fff}
+@media(max-width:640px){.mv .grip{font-size:0;min-width:36px}.mv .grip::before{content:"⠿";font-size:.95rem}}
+@media(prefers-reduced-motion:reduce){.blk.moved{animation:none}}
+.tb{display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.3rem .8rem;background:var(--org-deep);color:#fff;font-family:var(--mono);font-size:.85rem}
+.tb .name::before{content:"";display:inline-block;width:.7rem;height:.7rem;background:var(--yellow);margin-right:.5rem;vertical-align:-.05rem}
+.tb .ctl{color:#FFE3C9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:640px){.tb .ctl.hide-s{display:none}}
+.body{padding:1rem}
+
+/* 그래프 */
+.graph-wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px}
+@media(max-width:880px){.graph-wrap{grid-template-columns:1fr}}
+.gscroll{overflow-x:auto;background:var(--paper2);border-right:2px solid var(--navy);min-height:300px}
+@media(max-width:880px){.gscroll{border-right:0;border-bottom:2px solid var(--navy)}}
+#graph{display:block}
+#graph .c{cursor:pointer}
+#graph .c:hover circle.dot{stroke-width:4}
+#graph .c:focus{outline:none}
+#graph .c:focus-visible circle.dot{stroke:var(--orange);stroke-width:4}
+.detail{padding:1rem;font-size:.93rem}
+.detail h3{font-size:1.05rem;margin:.2rem 0 .4rem}
+.detail .meta{font-family:var(--mono);font-size:.8rem;color:var(--muted)}
+.lane-chip{display:inline-block;font-family:var(--mono);font-size:.75rem;color:#fff;padding:0 .45rem;margin-right:.3rem}
+.diff{font-family:var(--mono);font-size:.8rem;margin:.5rem 0;border:1px solid var(--line)}
+.diff .f{background:var(--ink);color:#fff;padding:.15rem .5rem}
+.diff div{padding:.05rem .5rem;white-space:pre-wrap;word-break:break-all}
+.add{background:var(--teal-soft);color:#1E5A4D}
+.del{background:var(--danger-soft);color:var(--danger)}
+.gnote{font-size:.85rem;color:var(--muted);margin:.6rem 0 0}
+
+/* 터미널 */
+.term{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+@media(max-width:880px){.term{grid-template-columns:1fr}}
+.ctrls{padding:1rem;border-right:2px solid var(--navy)}
+@media(max-width:880px){.ctrls{border-right:0;border-bottom:2px solid var(--navy)}}
+.grp{margin:0 0 .9rem}
+.grp:last-child{margin:0}
+.grp>span{display:block;font-family:var(--mono);font-size:.78rem;color:var(--muted);margin-bottom:.35rem}
+.grp>span::before{content:"> "}
+.row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.btn{border:2px solid var(--navy);background:var(--paper);color:var(--navy);font:inherit;font-family:var(--mono);font-size:.86rem;font-weight:500;padding:.35rem .9rem;cursor:pointer;min-height:44px;box-shadow:3px 3px 0 var(--navy)}
+.btn:hover{background:var(--paper2)}
+.btn:active{transform:translate(3px,3px);box-shadow:none}
+.btn.y{background:var(--org);color:var(--ink)}
+.btn.y:hover{background:#F39A6F}
+.btn.s{min-height:34px;padding:.1rem .6rem;font-size:.78rem;box-shadow:2px 2px 0 var(--navy)}
+input[type=text],select{font:inherit;font-size:16px;font-family:var(--mono);border:2px solid var(--navy);background:var(--paper);color:var(--navy);padding:.4rem .6rem;min-height:44px}
+input[type=text]{flex:1 1 12rem}
+select{flex:0 1 auto}
+.out{padding:1rem;background:var(--ink);color:#fff;font-family:var(--mono);font-size:.85rem;min-height:12rem}
+.out .p{color:var(--yellow)}
+.out pre{margin:.4rem 0 0;white-space:pre-wrap;color:#FFE3B0;font:inherit}
+.out .tip{font-family:"IBM Plex Sans KR",sans-serif;font-size:.93rem;margin-top:.7rem;padding:.5rem .7rem;background:rgba(255,255,255,.1);border-left:4px solid var(--org)}
+.out.good .tip{border-color:#6FD3B5}
+.out.bad .tip{border-color:#FF8A80}
+.flash{animation:fl .5s}
+@keyframes fl{from{background:#6B3A12}}
+
+/* 네 칸 */
+.zones{display:grid;grid-template-columns:minmax(0,1fr) 2.4rem minmax(0,1fr) 2.4rem minmax(0,1fr) 2.4rem minmax(0,1fr);align-items:stretch}
+.zones .win{margin:0}
+.arr{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3rem;font-family:var(--mono);font-size:.75rem;color:var(--org-deep);font-weight:500}
+.arr i{font-style:normal;writing-mode:vertical-rl}
+.arr .back{color:var(--brown)}
+@media(max-width:980px){.zones{grid-template-columns:repeat(2,minmax(0,1fr));gap:1.2rem}.arr{display:none}}
+@media(max-width:560px){.zones{grid-template-columns:1fr}}
+.zone .body{padding:.8rem}
+.zone .en{font-size:.8rem;color:var(--muted);margin:-.2rem 0 .6rem}
+.file{border:2px solid var(--navy);margin-bottom:.6rem;background:var(--paper)}
+.file .hd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem .5rem;padding:.35rem .55rem;align-items:center}
+.file .nm{font-family:var(--mono);font-size:.86rem;font-weight:500}
+.badge{font-family:var(--mono);font-size:.7rem;padding:0 .4rem;border:1px solid currentColor;white-space:nowrap}
+.b-untracked{color:#7A3317;background:#FBE0D3}
+.b-modified{color:#6B4A0B;background:#FFF0B8}
+.b-clean{color:var(--muted);background:var(--paper2)}
+.b-staged{color:#1E5A4D;background:var(--teal-soft)}
+.b-conflict{color:#fff;background:var(--danger);border-color:var(--danger)}
+.b-resolved{color:#1E5A4D;background:var(--teal-soft)}
+.file.cf{border-color:var(--danger);box-shadow:3px 3px 0 var(--danger)}
+.mk{background:#3A1F0B;color:#FFD84D}
+.ours{background:#FDE6DA;color:#7A3317}
+.theirs{background:#E3E0F7;color:#3C3489}
+.btn.r{background:var(--danger);color:#fff}
+.mbar{display:none;background:var(--danger);color:#fff;padding:.5rem 1rem;font-weight:500;border-top:2px solid var(--navy)}
+.mbar.on{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:space-between}
+.mbar .btn{box-shadow:2px 2px 0 var(--ink)}
+.file .diff{margin:0;border-width:1px 0 0}
+.file .acts{display:flex;flex-wrap:wrap;gap:.4rem;padding:.45rem .55rem;border-top:1px dashed var(--line)}
+.empty{font-size:.88rem;color:var(--muted);border:2px dashed var(--line);padding:.8rem;text-align:center}
+.br{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .5rem;padding:.4rem .5rem;border:2px solid var(--navy);margin-bottom:.5rem;font-size:.86rem}
+.br .bn{font-family:var(--mono);font-weight:500;color:#fff;padding:0 .4rem}
+.br .h{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+.br .m{flex:1 1 100%;font-size:.85rem}
+.br .sy{font-family:var(--mono);font-size:.74rem;padding:0 .35rem;background:var(--paper2);border:1px solid var(--line)}
+.br .sy.warn{background:#FFF0B8;color:#6B4A0B;border-color:#E0C46A}
+.headmark{font-family:var(--mono);font-size:.7rem;background:var(--yellow);color:var(--yellow-ink);padding:0 .35rem;border:1px solid var(--navy)}
+
+.log .entry{padding:.6rem 1rem;border-bottom:1px solid var(--line);font-size:.9rem}
+.log .entry:last-child{border:0}
+.log .c{font-family:var(--mono);font-size:.84rem}
+.log .entry.bad .t{color:var(--danger)}
+.log .entry.good .t{color:var(--teal)}
+.log details summary{cursor:pointer;padding:.5rem 1rem;font-family:var(--mono);font-size:.85rem;min-height:44px;display:flex;align-items:center}
+
+.legend{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;font-size:.82rem;color:var(--muted);padding:.6rem 1rem;border-top:2px solid var(--navy)}
+.legend span{display:inline-flex;align-items:center;gap:.35rem}
+
+footer{background:var(--org);border-top:3px solid var(--navy)}
+.foot{max-width:1240px;margin:0 auto;padding:1.8rem 1.1rem 2.4rem;font-size:.9rem;color:var(--ink)}
+.foot p{margin:.35rem 0}
+.foot .made{color:var(--ink);font-family:var(--pixel)}
+@media(prefers-reduced-motion:reduce){.cur{animation:none}.flash{animation:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="#top">Git <span>놀이터</span></a>
+    <span class="where" id="where"></span>
+    <button class="resetlay" id="bLayout" type="button">창 배치 처음대로</button>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div>
+      <p class="cmd" aria-hidden="true">C:\git-practice&gt; git log --graph<span class="cur"></span></p>
+      <h1>Git 놀이터</h1>
+      <p class="sub">버튼을 하나씩 눌러 보세요. 커밋은 점으로, 브랜치는 색깔 갈래로 그려져요. 파일이 내 책상에서 GitHub까지 어떻게 옮겨 가는지 한눈에 보여 줄게요.</p>
+    </div>
+    <div class="hint" id="hint" aria-live="polite"></div>
+  </div>
+
+  <div id="desk">
+  <section class="win blk" data-k="graph" aria-label="커밋 그래프">
+    <div class="tb"><span class="name">graph.exe — 커밋 지도</span><span class="ctl hide-s">점을 누르면 바뀐 내용이 보여요</span><span class="mv"><button class="grip" type="button" aria-label="끌어서 이 창 옮기기">⠿ 옮기기</button><button type="button" data-mv="-1" aria-label="이 창을 위로">▲</button><button type="button" data-mv="1" aria-label="이 창을 아래로">▼</button></span></div>
+    <div class="graph-wrap">
+      <div class="gscroll" id="gscroll"><svg id="graph" role="img" aria-label="커밋 그래프"></svg></div>
+      <div class="detail" id="detail"></div>
+    </div>
+    <div class="legend">
+      <span><svg width="18" height="18"><circle cx="9" cy="9" r="7" fill="#D9622B" stroke="#3A1F0B" stroke-width="2"/></svg>내 컴퓨터에 있는 커밋</span>
+      <span><svg width="18" height="18"><circle cx="9" cy="9" r="7" fill="#fff" stroke="#8A5A2E" stroke-width="2" stroke-dasharray="3 2"/></svg>GitHub에만 있는 커밋</span>
+      <span><svg width="18" height="18"><circle cx="9" cy="9" r="7" fill="none" stroke="#3A1F0B" stroke-width="2" stroke-dasharray="2 3"/></svg>아직 커밋 전인 변경</span>
+      <span><span class="headmark">HEAD</span>지금 내가 서 있는 곳</span>
+      <span><svg width="18" height="18"><circle cx="9" cy="9" r="7" fill="#fff" stroke="#B3261E" stroke-width="2.5" stroke-dasharray="3 2"/></svg>합치는 중 (충돌 해결 전)</span>
+    </div>
+  </section>
+
+  <section class="win blk" data-k="term" aria-label="명령어">
+    <div class="tb"><span class="name">terminal.exe</span><span class="mv"><button class="grip" type="button" aria-label="끌어서 이 창 옮기기">⠿ 옮기기</button><button type="button" data-mv="-1" aria-label="이 창을 위로">▲</button><button type="button" data-mv="1" aria-label="이 창을 아래로">▼</button></span></div>
+    <div class="term">
+      <div class="ctrls">
+        <div class="grp"><span>기록하기</span>
+          <div class="row">
+            <input type="text" id="msg" value="docs: 학습 정리 추가" aria-label="커밋 메시지">
+            <button class="btn y" id="bCommit">git commit</button>
+          </div>
+          <div class="row" style="margin-top:.5rem">
+            <button class="btn" id="bAddAll">git add .</button>
+            <button class="btn" id="bStatus">git status</button>
+            <button class="btn" id="bNew">새 파일 만들기</button>
+          </div>
+        </div>
+        <div class="grp"><span>브랜치</span>
+          <div class="row">
+            <input type="text" id="bname" value="feature/intro" aria-label="새 브랜치 이름" style="flex-basis:9rem">
+            <button class="btn y" id="bSwitchC">git switch -c</button>
+          </div>
+          <div class="row" style="margin-top:.5rem">
+            <select id="selBr" aria-label="브랜치 고르기"></select>
+            <button class="btn" id="bSwitch">git switch</button>
+            <button class="btn" id="bMerge">git merge</button>
+            <button class="btn" id="bAbort">git merge --abort</button>
+          </div>
+        </div>
+        <div class="grp"><span>GitHub와 주고받기</span>
+          <div class="row">
+            <button class="btn y" id="bPush">git push</button>
+            <button class="btn" id="bPull">git pull</button>
+            <button class="btn" id="bWeb">GitHub에서 README 고치기</button>
+            <button class="btn" id="bReset">처음부터</button>
+          </div>
+        </div>
+      </div>
+      <div class="out" id="out" aria-live="polite"></div>
+    </div>
+    <div class="mbar" id="mbar"></div>
+  </section>
+
+  <section class="blk" data-k="zones" aria-label="파일이 옮겨 가는 네 칸">
+  <div class="tb zbar"><span class="name">flow.exe — 파일이 옮겨 가는 길</span><span class="ctl hide-s">작업 폴더 → 스테이징 → 로컬 → GitHub</span><span class="mv"><button class="grip" type="button" aria-label="끌어서 이 창 옮기기">⠿ 옮기기</button><button type="button" data-mv="-1" aria-label="이 창을 위로">▲</button><button type="button" data-mv="1" aria-label="이 창을 아래로">▼</button></span></div>
+  <div class="zones">
+    <section class="win zone" aria-label="작업 폴더">
+      <div class="tb"><span class="name">작업 폴더</span><span class="ctl" id="cWork"></span></div>
+      <div class="body"><div class="en">Working Directory · 내 책상</div><div id="work"></div></div>
+    </section>
+    <div class="arr" aria-hidden="true"><i>add ▶</i><i class="back">◀ restore</i></div>
+    <section class="win zone" aria-label="스테이징 영역">
+      <div class="tb"><span class="name">스테이징</span><span class="ctl" id="cStage"></span></div>
+      <div class="body"><div class="en">Staging Area · 제출함</div><div id="stage"></div></div>
+    </section>
+    <div class="arr" aria-hidden="true"><i>commit ▶</i></div>
+    <section class="win zone" aria-label="로컬 저장소">
+      <div class="tb"><span class="name">로컬 저장소</span><span class="ctl" id="cLocal"></span></div>
+      <div class="body"><div class="en">.git · 내 컴퓨터의 브랜치</div><div id="local"></div></div>
+    </section>
+    <div class="arr" aria-hidden="true"><i>push ▶</i><i class="back">◀ pull</i></div>
+    <section class="win zone" aria-label="원격 저장소">
+      <div class="tb"><span class="name">GitHub</span><span class="ctl" id="cRemote"></span></div>
+      <div class="body"><div class="en">origin · 인터넷 저장소</div><div id="remote"></div></div>
+    </section>
+  </div>
+  </section>
+
+  <section class="win log blk" data-k="log" aria-label="지난 기록">
+    <div class="tb"><span class="name">history.txt — 지난 명령 (최신이 위)</span><span class="ctl" id="cLog"></span><span class="mv"><button class="grip" type="button" aria-label="끌어서 이 창 옮기기">⠿ 옮기기</button><button type="button" data-mv="-1" aria-label="이 창을 위로">▲</button><button type="button" data-mv="1" aria-label="이 창을 아래로">▼</button></span></div>
+    <div id="log"></div>
+  </section>
+  </div>
+</main>
+
+<footer>
+  <div class="foot">
+    <p class="made">Git·GitHub 기초(2026.12.21) 학습 정리용 · 이참 (@ketchup0211)</p>
+    <p>실제 Git을 단순화한 체험이에요. 여기서는 양쪽이 같은 파일을 서로 다르게 고치면 충돌로 보지만, 실제 Git은 줄 단위로 비교해서 서로 다른 곳을 고쳤다면 알아서 합쳐요.</p>
+  </div>
+</footer>
+
+<script>
+{
+const LC = ['#D9622B', '#0B4FCB', '#2F7D6D', '#7B5CD6', '#B3261E', '#B08A00'];
+const WEB_LANE = 'GitHub 웹';
+const WEB_COLOR = '#8A5A2E';
+const LINES = ['오늘 배운 것: git add로 담기', '커밋은 저장 지점이에요', '브랜치는 갈래 길이에요', 'push는 커밋을 올려요', 'pull은 커밋을 받아 와요', 'merge는 갈래를 합쳐요', '메시지는 짧고 분명하게', 'status를 자주 보기'];
+const LABEL = { untracked: '새 파일', modified: '고쳐짐', staged: '담김', clean: '기록됨', conflict: '충돌', resolved: '해결됨 · add 필요' };
+const MK = l => /^(<{7}|={7}|>{7})/.test(l);
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+let S;
+
+function hash() {
+  let h;
+  do h = Array.from({ length: 7 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+  while (S.commits[h]);
+  return h;
+}
+function mk(msg, parents, snap, lane) {
+  const h = hash();
+  S.commits[h] = { h, msg, parents, snap: clone(snap), lane };
+  S.order.push(h);
+  if (!S.lanes.includes(lane)) S.lanes.push(lane);
+  S.sel = h;
+  return h;
+}
+
+function init() {
+  S = { commits: {}, order: [], lanes: ['main'], branches: { main: null }, head: 'main', remote: {}, remoteOnly: [], work: {}, index: {}, logs: [], sel: null, merging: null, newN: 0, webN: 0, lineN: 0 };
+  const readme = ['# git-practice', 'Git 연습용 저장소예요.'];
+  const c = mk('첫 커밋: README 추가', [], { 'README.md': readme }, 'main');
+  S.branches.main = c; S.remote.main = c;
+  S.index = { 'README.md': [...readme] };
+  S.work = { 'README.md': [...readme], 'test.md': ['# 테스트', '안녕, Git!'], 'about-me.md': ['# 나에 대해', 'Git을 배우는 중이에요.'] };
+  log('git clone github.com:me/git-practice.git', "Cloning into 'git-practice'...\nReceiving objects: 100% (3/3), done.",
+    'GitHub의 저장소를 내 컴퓨터로 받아 왔어요. 그래프의 파란 점 하나가 첫 커밋이에요. test.md와 about-me.md는 아직 Git이 모르는 새 파일이에요.', '');
+}
+
+/* ---------- 상태 계산 ---------- */
+const headHash = () => S.branches[S.head];
+const snapOf = h => h ? S.commits[h].snap : {};
+function names() { return [...new Set([...Object.keys(snapOf(headHash())), ...Object.keys(S.index), ...Object.keys(S.work)])].sort(); }
+function fstate(n) {
+  const hd = snapOf(headHash());
+  if (S.merging?.files.includes(n)) return (S.work[n] || []).some(MK) ? 'conflict' : 'resolved';
+  if (!(n in S.index)) return 'untracked';
+  if (!eq(S.work[n], S.index[n])) return 'modified';
+  if (!eq(S.index[n], hd[n])) return 'staged';
+  return 'clean';
+}
+const stagedNames = () => names().filter(n => n in S.index && !eq(S.index[n], snapOf(headHash())[n]));
+const unstagedNames = () => names().filter(n => n in S.index && n in S.work && !eq(S.work[n], S.index[n]));
+const untrackedNames = () => names().filter(n => !(n in S.index) && n in S.work);
+const dirty = () => stagedNames().length + unstagedNames().length > 0;
+
+function diff(a = [], b = []) {
+  let p = 0;
+  while (p < a.length && p < b.length && a[p] === b[p]) p++;
+  return { del: a.slice(p), add: b.slice(p) };
+}
+function reach(h) {
+  const s = new Set(), st = h ? [h] : [];
+  while (st.length) { const x = st.pop(); if (s.has(x)) continue; s.add(x); st.push(...S.commits[x].parents); }
+  return s;
+}
+const isAnc = (a, b) => !a || reach(b).has(a);
+function lca(a, b) {
+  const ra = reach(a);
+  let best = null;
+  for (const x of reach(b)) if (ra.has(x) && (best === null || S.order.indexOf(x) > S.order.indexOf(best))) best = x;
+  return best;
+}
+function count(from, notIn) { const r = reach(notIn); return [...reach(from)].filter(x => !r.has(x)).length; }
+function syncTo(h) {
+  const snap = snapOf(h), keep = {};
+  untrackedNames().forEach(n => { if (!(n in snap)) keep[n] = S.work[n]; });
+  S.work = Object.assign(clone(snap), keep);
+  S.index = clone(snap);
+}
+function mergeSnap(base, ours, theirs, label) {
+  const b = snapOf(base), o = snapOf(ours), t = snapOf(theirs), out = {}, conflicts = [];
+  new Set([...Object.keys(o), ...Object.keys(t)]).forEach(n => {
+    if (eq(o[n], b[n])) out[n] = t[n] ?? o[n];
+    else if (eq(t[n], b[n]) || eq(o[n], t[n])) out[n] = o[n] ?? t[n];
+    else {
+      const ol = o[n] || [], tl = t[n] || [];
+      let p = 0;
+      while (p < ol.length && p < tl.length && ol[p] === tl[p]) p++;
+      out[n] = [...ol.slice(0, p), '<<<<<<< HEAD', ...ol.slice(p), '=======', ...tl.slice(p), `>>>>>>> ${label}`];
+      conflicts.push(n);
+    }
+  });
+  return { out, conflicts };
+}
+function resolve(n, how) {
+  const L = S.work[n], a = L.findIndex(l => l.startsWith('<<<<<<<')), m = L.findIndex(l => l.startsWith('=======')), z = L.findIndex(l => l.startsWith('>>>>>>>'));
+  if (a < 0) return;
+  const ours = L.slice(a + 1, m), theirs = L.slice(m + 1, z);
+  const pick = how === 'ours' ? ours : how === 'theirs' ? theirs : [...ours, ...theirs];
+  S.work[n] = [...L.slice(0, a), ...pick, ...L.slice(z + 1)];
+  const say = { ours: '내 쪽(HEAD) 내용만', theirs: `${S.merging.label} 쪽 내용만`, both: '양쪽 내용을 모두' }[how];
+  log(`(${n} 편집: 충돌 표시를 지우고 ${how === 'both' ? '둘 다' : how === 'ours' ? '내 것' : '상대 것'} 남김)`, '',
+    `${say} 남기고 <<<<<<< ======= >>>>>>> 표시를 지웠어요. 이제 git add ${n}로 "해결했어요"라고 Git에 알려 줘요.`, 'good');
+}
+function abortMerge() {
+  if (!S.merging) return log('git merge --abort', 'fatal: There is no merge to abort (MERGE_HEAD missing).', '지금은 합치는 중이 아니에요.', 'bad');
+  S.merging = null; syncTo(headHash());
+  log('git merge --abort', '', '합치기를 취소하고, 합치기 전 상태로 돌아왔어요. 충돌 표시도 모두 사라졌어요.', 'good');
+}
+const busy = cmd => S.merging && (log(cmd, 'error: You have not concluded your merge (MERGE_HEAD exists).', '지금은 합치는 중이에요. 충돌을 해결하고 commit 하거나, git merge --abort로 취소한 뒤에 해요.', 'bad'), true);
+
+/* ---------- 명령 ---------- */
+function log(cmd, out, tip, kind) { S.logs.unshift({ cmd, out, tip, kind }); render(true); }
+
+function editFile(n) {
+  S.work[n] = [...S.work[n], '- ' + LINES[S.lineN++ % LINES.length]];
+  log(`(${n}에 한 줄 쓰고 저장)`, '', n in S.index
+    ? `${n}이(가) 마지막 기록과 달라져서 '고쳐짐'이 됐어요. 그래프 끝에 점선 동그라미가 생겼죠? 아직 커밋 전인 변경이에요.`
+    : '아직 새 파일이라 Git은 내용을 추적하지 않아요. add 해야 Git이 알아요.', '');
+}
+function addFile(n) {
+  if (S.merging?.files.includes(n)) {
+    if (S.work[n].some(MK)) return log(`git add ${n}`, '', '아직 <<<<<<< ======= >>>>>>> 충돌 표시가 남아 있어요. 실제 Git은 이대로도 add 되지만, 그러면 표시가 그대로 커밋돼요. 먼저 남길 내용을 골라요.', 'bad');
+    S.index[n] = clone(S.work[n]); S.merging.files = S.merging.files.filter(x => x !== n);
+    return log(`git add ${n}`, '', S.merging.files.length ? `${n} 충돌을 해결했다고 표시했어요. 남은 충돌: ${S.merging.files.join(', ')}` : '모든 충돌을 해결했어요. 이제 git commit으로 합치기를 마무리해요.', 'good');
+  }
+  if (fstate(n) !== 'modified' && fstate(n) !== 'untracked') return log(`git add ${n}`, '', '바뀐 내용이 없어서 담을 게 없어요.', 'bad');
+  S.index[n] = clone(S.work[n]);
+  log(`git add ${n}`, '', `${n}의 지금 내용을 스테이징(제출함)에 담았어요. 다음 커밋에 들어가요.`, 'good');
+}
+function addAll() {
+  if (S.merging?.files.some(n => S.work[n].some(MK))) return log('git add .', '', `아직 충돌 표시가 남은 파일이 있어요: ${S.merging.files.filter(n => S.work[n].some(MK)).join(', ')}. 먼저 남길 내용을 골라요.`, 'bad');
+  if (S.merging) S.merging.files = [];
+  const ch = [...unstagedNames(), ...untrackedNames()];
+  if (!ch.length) return log('git add .', '', '바뀐 파일이 없어서 담을 게 없어요.', 'bad');
+  ch.forEach(n => S.index[n] = clone(S.work[n]));
+  log('git add .', '', `변경 ${ch.length}개를 모두 담았어요. 편하지만 비밀값 파일까지 담길 수 있으니, add 전에 git status로 확인하는 습관을!`, 'good');
+}
+function unstage(n) {
+  const hd = snapOf(headHash());
+  if (n in hd) S.index[n] = clone(hd[n]); else delete S.index[n];
+  log(`git restore --staged ${n}`, '', 'add만 취소했어요. 고친 내용은 작업 폴더에 그대로 남아 있어요.', 'good');
+}
+function restore(n) {
+  S.work[n] = clone(S.index[n]);
+  log(`git restore ${n}`, '', '작업 폴더의 고친 내용을 버리고 마지막으로 담은(또는 기록한) 상태로 되돌렸어요. 되돌린 내용은 다시 찾을 수 없으니 조심!', 'good');
+}
+function newFile() {
+  const n = `note-${++S.newN}.md`;
+  S.work[n] = [`# 노트 ${S.newN}`];
+  log(`touch ${n}`, '', '새 파일은 처음에 Untracked예요. add 하기 전까지 Git은 이 파일을 모른 척해요.', '');
+}
+function commit() {
+  const msg = $('msg').value.trim() || 'docs: 학습 정리 추가';
+  const st = stagedNames();
+  if (S.merging) {
+    const M = S.merging;
+    if (M.files.length) return log('git commit', `error: Committing is not possible because you have unmerged files.\n${M.files.map(n => `U\t${n}`).join('\n')}`,
+      `아직 해결하지 않은 파일이 있어요: ${M.files.join(', ')}. 남길 내용을 고르고 add 해요.`, 'bad');
+    const snap = clone(snapOf(headHash()));
+    Object.keys(S.index).forEach(n => snap[n] = clone(S.index[n]));
+    const h = mk(M.msg, [headHash(), M.other], snap, S.head);
+    S.branches[S.head] = h; S.merging = null;
+    return log('git commit', `[${S.head} ${h}] ${M.msg}`,
+      `충돌을 해결한 합치기 커밋(${h})이 생겼어요. 그래프에서 두 갈래가 이 점으로 모였어요. 메시지는 Git이 미리 채워 준 합치기 메시지를 썼어요.`, 'good');
+  }
+  if (!st.length) return log(`git commit -m "${msg}"`, dirty() || untrackedNames().length ? 'no changes added to commit (use "git add")' : 'nothing to commit, working tree clean',
+    '스테이징이 비어 있어서 커밋할 게 없어요. 먼저 git add!', 'bad');
+  const p = headHash();
+  const snap = clone(snapOf(p));
+  Object.keys(S.index).forEach(n => snap[n] = clone(S.index[n]));
+  const h = mk(msg, p ? [p] : [], snap, S.head);
+  S.branches[S.head] = h;
+  log(`git commit -m "${msg}"`, `[${S.head} ${h}] ${msg}\n ${st.length} file${st.length > 1 ? 's' : ''} changed`,
+    `${st.join(', ')}이(가) 커밋 ${h}로 기록됐어요. 그래프에 새 점이 생기고 ${S.head} 이름표가 그 점으로 옮겨 갔어요.`, 'good');
+}
+function switchC() {
+  const n = $('bname').value.trim();
+  if (busy(`git switch -c ${n}`)) return;
+  if (!/^[A-Za-z0-9][A-Za-z0-9._\/-]{0,30}$/.test(n) || n.endsWith('/') || n.includes('..')) return log(`git switch -c ${n}`, `fatal: '${n}' is not a valid branch name`, '브랜치 이름은 영어·숫자·-·/로 지어요. 예: feature/intro', 'bad');
+  if (n in S.branches) return log(`git switch -c ${n}`, `fatal: a branch named '${n}' already exists`, '이미 있는 이름이에요. 다른 이름을 쓰거나 아래에서 git switch로 옮겨 가요.', 'bad');
+  S.branches[n] = headHash(); S.head = n;
+  if (!S.lanes.includes(n)) S.lanes.push(n);
+  S.sel = headHash();
+  const next = ['feature/quiz', 'fix/typo', 'feature/profile', 'docs/notes'].find(x => !(x in S.branches));
+  if (next) $('bname').value = next;
+  log(`git switch -c ${n}`, `Switched to a new branch '${n}'`,
+    `지금 커밋에 '${n}' 이름표를 새로 붙이고 그리로 옮겨 왔어요(HEAD). 여기서 커밋하면 새 갈래가 그려지고, main은 그대로 남아요.`, 'good');
+}
+function doSwitch() {
+  const n = $('selBr').value;
+  if (busy(`git switch ${n}`)) return;
+  if (n === S.head) return log(`git switch ${n}`, `Already on '${n}'`, '이미 이 브랜치에 있어요.', '');
+  if (dirty()) return log(`git switch ${n}`, 'error: Your local changes would be overwritten by checkout.', '커밋하지 않은 변경이 있어요. 커밋하거나 restore로 되돌린 뒤에 옮겨 가요. (이 놀이터는 안전하게 항상 막아요)', 'bad');
+  S.head = n; syncTo(headHash()); S.sel = headHash();
+  log(`git switch ${n}`, `Switched to branch '${n}'`, `HEAD가 ${n} 브랜치로 옮겨 갔어요. 작업 폴더의 파일도 ${n}의 마지막 커밋 내용으로 바뀌었어요.`, 'good');
+}
+function mergeInto(src, label, cmd, msg) {
+  const a = headHash();
+  if (isAnc(src, a)) return log(cmd, 'Already up to date.', `${label}의 커밋은 이미 ${S.head}에 다 들어 있어요.`, '');
+  if (isAnc(a, src)) {
+    S.branches[S.head] = src; syncTo(src); S.sel = src;
+    return log(cmd, `Updating ${a.slice(0, 7)}..${src}\nFast-forward`,
+      `${S.head}에는 그사이 새 커밋이 없어서, 이름표만 ${label} 쪽으로 앞으로 옮겼어요(fast-forward). 새 커밋은 생기지 않아요.`, 'good');
+  }
+  const { out, conflicts } = mergeSnap(lca(a, src), a, src, label);
+  if (conflicts.length) {
+    const keep = {};
+    untrackedNames().forEach(n => { if (!(n in out)) keep[n] = S.work[n]; });
+    S.merging = { other: src, label, msg, files: conflicts };
+    S.index = clone(out); conflicts.forEach(n => { if (n in snapOf(a)) S.index[n] = clone(snapOf(a)[n]); else delete S.index[n]; });
+    S.work = Object.assign(clone(out), keep);
+    return log(cmd, `${conflicts.map(n => `CONFLICT (content): Merge conflict in ${n}`).join('\n')}\nAutomatic merge failed; fix conflicts and then commit the result.`,
+      `충돌! 양쪽이 ${conflicts.join(', ')}의 같은 곳을 서로 다르게 고쳐서 Git이 어느 쪽을 남길지 몰라요. 작업 폴더의 빨간 파일에서 남길 내용을 고르고 add → commit 해요.`, 'bad');
+  }
+  const h = mk(msg, [a, src], out, S.head);
+  S.branches[S.head] = h; syncTo(h);
+  log(cmd, `Merge made by the 'ort' strategy.`,
+    `양쪽에 서로 다른 커밋이 있어서, 두 갈래를 잇는 합치기 커밋(${h})이 생겼어요. 그래프에서 선 두 개가 한 점으로 모이는 곳이에요.`, 'good');
+}
+function doMerge() {
+  const n = $('selBr').value;
+  if (busy(`git merge ${n}`)) return;
+  if (n === S.head) return log(`git merge ${n}`, 'fatal: 자기 자신과는 합칠 수 없어요', `지금 ${S.head}에 있어요. 합칠 다른 브랜치를 골라요. 보통은 main으로 switch 한 뒤 feature를 merge 해요.`, 'bad');
+  if (dirty()) return log(`git merge ${n}`, 'error: Your local changes would be overwritten by merge.', '커밋하지 않은 변경이 있어요. 먼저 커밋하거나 되돌려요.', 'bad');
+  mergeInto(S.branches[n], n, `git merge ${n}`, `Merge branch '${n}' into ${S.head}`);
+}
+function push() {
+  const br = S.head, l = S.branches[br], r = S.remote[br], cmd = `git push origin ${br}`;
+  if (busy(cmd)) return;
+  if (r && !isAnc(r, l)) return log(cmd, ` ! [rejected]        ${br} -> ${br} (fetch first)\nerror: failed to push some refs`,
+    'GitHub에 내가 아직 받지 않은 커밋(점선 동그라미)이 있어서 거절됐어요. 먼저 git pull로 받아 합친 뒤 다시 push 해요.', 'bad');
+  if (r === l) return log(cmd, 'Everything up-to-date', dirty() ? '올릴 새 커밋이 없어요. 커밋하지 않은 변경은 push로 올라가지 않아요.' : '올릴 새 커밋이 없어요.', 'bad');
+  const n = count(l, r);
+  S.remote[br] = l;
+  log(cmd, r ? `To github.com:me/git-practice.git\n   ${r}..${l}  ${br} -> ${br}` : `To github.com:me/git-practice.git\n * [new branch]      ${br} -> ${br}`,
+    r ? `커밋 ${n}개를 GitHub에 올렸어요. origin/${br} 이름표가 ${br} 이름표와 같은 점으로 옮겨 갔어요. 주고받는 단위는 파일이 아니라 커밋이에요.`
+      : `GitHub에 '${br}' 브랜치가 새로 생겼어요. 실제로는 여기서 Pull Request를 열어 main에 합쳐 달라고 요청해요.`, 'good');
+}
+function pull() {
+  const br = S.head, cmd = `git pull origin ${br}`;
+  if (busy(cmd)) return;
+  if (!S.remote[br]) return log(cmd, `fatal: couldn't find remote ref ${br}`, `GitHub에는 아직 '${br}' 브랜치가 없어요. 먼저 push 하거나 main으로 옮겨 가요.`, 'bad');
+  if (dirty()) return log(cmd, 'error: Your local changes would be overwritten by merge.', '커밋하지 않은 변경이 있어요. 먼저 커밋하거나 되돌려요.', 'bad');
+  S.remoteOnly = [];
+  mergeInto(S.remote[br], `origin/${br}`, cmd, `Merge branch '${br}' of github.com:me/git-practice`);
+}
+function webEdit() {
+  const base = S.remote.main;
+  const snap = clone(snapOf(base));
+  snap['README.md'] = [...(snap['README.md'] || []), `- 웹에서 고친 줄 ${++S.webN}`];
+  const h = mk('docs: 웹에서 README 수정', [base], snap, WEB_LANE);
+  S.remoteOnly.push(h); S.remote.main = h;
+  log('(GitHub 웹에서 README.md 수정 → Commit changes)', '',
+    `GitHub에만 새 커밋(${h})이 생겼어요. 그래프의 점선 동그라미예요. 내 컴퓨터는 아직 이 커밋을 몰라요.`, '');
+}
+function status() {
+  const L = [`On branch ${S.head}`], r = S.remote[S.head], l = headHash();
+  if (r) {
+    const a = count(l, r), b = count(r, l);
+    if (a && b) L.push(`Your branch and 'origin/${S.head}' have diverged (${a} and ${b} different commits).`);
+    else if (a) L.push(`Your branch is ahead of 'origin/${S.head}' by ${a} commit(s).`);
+    else if (b) L.push(`Your branch is behind 'origin/${S.head}' by ${b} commit(s).`);
+    else L.push(`Your branch is up to date with 'origin/${S.head}'.`);
+  }
+  const M = S.merging, cf = M ? M.files : [];
+  const st = stagedNames().filter(n => !cf.includes(n)), md = unstagedNames().filter(n => !cf.includes(n)), ut = untrackedNames(), hd = snapOf(l);
+  if (M) L.push('', cf.length ? 'You have unmerged paths.\n  (fix conflicts and run "git commit")\n  (use "git merge --abort" to abort the merge)' : 'All conflicts fixed but you are still merging.\n  (use "git commit" to conclude merge)');
+  if (cf.length) L.push('', 'Unmerged paths:', ...cf.map(n => `\tboth modified:   ${n}`));
+  if (st.length) L.push('', 'Changes to be committed:', ...st.map(n => `\t${n in hd ? 'modified' : 'new file'}:   ${n}`));
+  if (md.length) L.push('', 'Changes not staged for commit:', ...md.map(n => `\tmodified:   ${n}`));
+  if (ut.length) L.push('', 'Untracked files:', ...ut.map(n => `\t${n}`));
+  if (!M && !st.length && !md.length && !ut.length) L.push('nothing to commit, working tree clean');
+  log('git status', L.join('\n'), '지금 어느 브랜치에 있는지, 파일이 각각 어떤 상태인지 글로 보여 줘요. (실제 Git은 fetch 하기 전엔 GitHub 쪽 변화를 몰라요)', '');
+}
+
+/* ---------- 그리기 ---------- */
+function laneColor(lane) { return lane === WEB_LANE ? WEB_COLOR : LC[S.lanes.filter(x => x !== WEB_LANE).indexOf(lane) % LC.length] || LC[0]; }
+function brColor(b) { return S.lanes.includes(b) ? laneColor(b) : laneColor(S.commits[S.branches[b]]?.lane || 'main'); }
+
+function drawGraph() {
+  const svg = $('graph');
+  const lanes = S.lanes.filter(l => l === 'main' || l === WEB_LANE || S.order.some(h => S.commits[h].lane === l) || Object.keys(S.branches).includes(l));
+  const GX = 86, GY = 104, X0 = 150, Y0 = 92;
+  const X = i => X0 + i * GX, Y = lane => Y0 + Math.max(0, lanes.indexOf(lane)) * GY;
+  const ghost = !!S.merging || dirty() || untrackedNames().length > 0;
+  const W = Math.max(svg.parentNode.clientWidth, X(S.order.length + (ghost ? 1 : 0)) + 70);
+  const H = Y0 + (lanes.length - 1) * GY + 60;
+  const pos = {};
+  S.order.forEach((h, i) => pos[h] = [X(i), Y(S.commits[h].lane)]);
+  let o = '';
+  lanes.forEach(l => {
+    const y = Y(l), c = laneColor(l);
+    o += `<line x1="${X0 - 30}" y1="${y}" x2="${W}" y2="${y}" stroke="${c}" stroke-opacity=".12" stroke-width="18"/>`;
+    o += `<text x="14" y="${y + 5}" font-family="IBM Plex Mono,monospace" font-size="13" font-weight="500" fill="${c}">${esc(l.length > 14 ? l.slice(0, 13) + '…' : l)}</text>`;
+  });
+  S.order.forEach(h => {
+    const c = S.commits[h], [x, y] = pos[h];
+    c.parents.forEach((p, k) => {
+      const [px, py] = pos[p];
+      const col = laneColor(k > 0 ? S.commits[p].lane : c.lane);
+      const d = py === y ? `M${px} ${py}L${x} ${y}` : `M${px} ${py}C${px + GX * .6} ${py},${x - GX * .6} ${y},${x} ${y}`;
+      o += `<path d="${d}" fill="none" stroke="${col}" stroke-width="4"${S.remoteOnly.includes(h) ? ' stroke-dasharray="6 5"' : ''}/>`;
+    });
+  });
+  if (ghost) {
+    const hh = headHash(), gx = X(S.order.length), gy = Y(S.head);
+    const M = S.merging, gc = M ? '#B3261E' : '#3A1F0B';
+    const link = (h, col, w) => { const [px, py] = pos[h]; return `<path d="M${px} ${py}${py === gy ? `L${gx} ${gy}` : `C${px + GX * .6} ${py},${gx - GX * .6} ${gy},${gx} ${gy}`}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="3 4"/>`; };
+    if (hh) o += link(hh, gc, M ? 3 : 2);
+    if (M) o += link(M.other, gc, 3);
+    const nst = stagedNames().length, nun = unstagedNames().length + untrackedNames().length;
+    o += `<circle cx="${gx}" cy="${gy}" r="${M ? 15 : 13}" fill="#fff" stroke="${gc}" stroke-width="${M ? 3 : 2}" stroke-dasharray="3 3"/><text x="${gx}" y="${gy + 4}" text-anchor="middle" font-size="12" font-weight="700" font-family="IBM Plex Mono,monospace" fill="${gc}">${M ? '!' : '?'}</text>`;
+    o += `<text x="${gx}" y="${gy + 34}" text-anchor="middle" font-size="11" font-family="IBM Plex Sans KR,sans-serif" fill="${M ? gc : '#8A5A2E'}">${M ? '합치는 중' : '커밋 전'}</text>`;
+    o += `<text x="${gx}" y="${gy + 48}" text-anchor="middle" font-size="11" font-family="IBM Plex Mono,monospace" fill="${M ? gc : '#8A5A2E'}">${M ? `충돌${M.files.length}` : `담김${nst}·대기${nun}`}</text>`;
+  }
+  const tags = {};
+  const addTag = (h, t) => h && (tags[h] = tags[h] || []).push(t);
+  Object.entries(S.branches).forEach(([b, h]) => addTag(h, { t: b === S.head ? 'HEAD → ' + b : b, head: b === S.head, col: brColor(b) }));
+  Object.entries(S.remote).forEach(([b, h]) => addTag(h, { t: 'origin/' + b, remote: true }));
+  S.order.forEach(h => {
+    const [x, y] = pos[h], c = S.commits[h], ro = S.remoteOnly.includes(h), col = laneColor(c.lane), isHead = h === headHash();
+    o += `<g class="c" data-h="${h}" tabindex="0" role="button" aria-label="커밋 ${h} ${esc(c.msg)}"><title>${h} ${esc(c.msg)}</title>`;
+    if (h === S.sel) o += `<circle cx="${x}" cy="${y}" r="20" fill="none" stroke="#E8794A" stroke-width="3"/>`;
+    if (isHead) o += `<circle cx="${x}" cy="${y}" r="16" fill="#FFD84D" stroke="#3A1F0B" stroke-width="2"/>`;
+    o += `<circle class="dot" cx="${x}" cy="${y}" r="11" fill="${ro ? '#fff' : col}" stroke="${ro ? col : '#3A1F0B'}" stroke-width="2.5"${ro ? ' stroke-dasharray="4 3"' : ''}/>`;
+    if (c.parents.length > 1) o += `<circle cx="${x}" cy="${y}" r="4" fill="#fff"/>`;
+    o += `<text x="${x}" y="${y + 32}" text-anchor="middle" font-size="11" font-family="IBM Plex Mono,monospace" fill="#8A5A2E">${h}</text></g>`;
+    (tags[h] || []).forEach((t, k) => {
+      const w = t.t.length * 7 + 14, ty = y - 24 - (k + 1) * 21 + 4;
+      const fill = t.head ? '#FFD84D' : t.remote ? '#fff' : t.col, tc = t.head ? '#241B00' : t.remote ? '#3A1F0B' : '#fff';
+      o += `<rect x="${x - w / 2}" y="${ty}" width="${w}" height="18" fill="${fill}" stroke="#3A1F0B" stroke-width="1.5"${t.remote ? ' stroke-dasharray="3 2"' : ''}/>`;
+      o += `<text x="${x}" y="${ty + 13}" text-anchor="middle" font-size="11" font-weight="500" font-family="IBM Plex Mono,monospace" fill="${tc}">${esc(t.t)}</text>`;
+    });
+  });
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = o;
+}
+
+function drawDetail() {
+  const c = S.commits[S.sel] || S.commits[headHash()];
+  if (!c) { $('detail').innerHTML = ''; return; }
+  const p = c.parents[0] ? S.commits[c.parents[0]].snap : {};
+  const files = [...new Set([...Object.keys(p), ...Object.keys(c.snap)])].filter(n => !eq(p[n], c.snap[n]));
+  const where = [...Object.entries(S.branches).filter(([, h]) => h === c.h).map(([b]) => b), ...Object.entries(S.remote).filter(([, h]) => h === c.h).map(([b]) => 'origin/' + b)];
+  $('detail').innerHTML = `
+    <div class="meta"><span class="lane-chip" style="background:${laneColor(c.lane)}">${esc(c.lane)}</span>commit ${c.h}</div>
+    <h3>${esc(c.msg)}</h3>
+    <div class="meta">${c.parents.length ? '부모: ' + c.parents.join(' + ') : '첫 커밋 (부모 없음)'}${S.remoteOnly.includes(c.h) ? ' · GitHub에만 있음' : ''}</div>
+    ${where.length ? `<div class="meta">이름표: ${where.map(esc).join(', ')}</div>` : ''}
+    ${c.parents.length > 1 ? '<p class="gnote">두 갈래를 합친 커밋이에요. 아래는 첫 번째 부모와 비교한 변화예요.</p>' : ''}
+    ${files.length ? files.map(n => {
+      const d = diff(p[n], c.snap[n]);
+      return `<div class="diff"><div class="f">${esc(n)}${!(n in p) ? ' (새 파일)' : ''}</div>${d.del.map(l => `<div class="del">- ${esc(l)}</div>`).join('')}${d.add.map(l => `<div class="add">+ ${esc(l)}</div>`).join('')}</div>`;
+    }).join('') : '<p class="gnote">바뀐 파일이 없어요.</p>'}`;
+}
+
+function fileCard(n) {
+  const st = fstate(n), idx = S.index[n], w = S.work[n];
+  if (st === 'conflict') {
+    let zone = '';
+    const rows = w.map(l => { if (l.startsWith('<<<<<<<')) zone = 'ours'; else if (l.startsWith('=======')) zone = 'theirs'; const c = MK(l) ? 'mk' : zone; if (l.startsWith('>>>>>>>')) zone = ''; return `<div class="${c}">${esc(l)}</div>`; });
+    return `<div class="file cf"><div class="hd"><span class="nm">${esc(n)}</span><span class="badge b-conflict">${LABEL[st]}</span></div>
+      <div class="diff">${rows.join('')}</div>
+      <div class="acts"><button class="btn s" data-a="ours" data-n="${esc(n)}">내 것만 남기기</button><button class="btn s" data-a="theirs" data-n="${esc(n)}">상대 것만 남기기</button><button class="btn s" data-a="both" data-n="${esc(n)}">둘 다 남기기</button></div></div>`;
+  }
+  if (st === 'resolved') return `<div class="file"><div class="hd"><span class="nm">${esc(n)}</span><span class="badge b-resolved">${LABEL[st]}</span></div>
+      <div class="diff">${w.slice(-3).map(l => `<div class="add">${esc(l)}</div>`).join('')}</div>
+      <div class="acts"><button class="btn s y" data-a="add" data-n="${esc(n)}">add</button></div></div>`;
+  const d = st === 'untracked' ? { del: [], add: w } : st === 'modified' ? diff(idx, w) : { del: [], add: [] };
+  const lines = [...d.del.map(l => `<div class="del">- ${esc(l)}</div>`), ...d.add.map(l => `<div class="add">+ ${esc(l)}</div>`)];
+  return `<div class="file"><div class="hd"><span class="nm">${esc(n)}</span><span class="badge b-${st}">${LABEL[st]}</span></div>
+    ${lines.length ? `<div class="diff">${lines.slice(-4).join('')}${lines.length > 4 ? `<div>… ${lines.length - 4}줄 더</div>` : ''}</div>` : ''}
+    <div class="acts"><button class="btn s" data-a="edit" data-n="${esc(n)}">한 줄 쓰기</button>
+    ${st === 'modified' || st === 'untracked' ? `<button class="btn s y" data-a="add" data-n="${esc(n)}">add</button>` : ''}
+    ${st === 'modified' ? `<button class="btn s" data-a="restore" data-n="${esc(n)}">restore</button>` : ''}</div></div>`;
+}
+
+function branchRow(b, h, remote) {
+  const c = S.commits[h];
+  let sy = '';
+  if (!remote) {
+    const r = S.remote[b];
+    if (!r) sy = '<span class="sy warn">GitHub에 없음</span>';
+    else { const a = count(h, r), bh = count(r, h); sy = a || bh ? `${a ? `<span class="sy warn">↑${a} push 필요</span>` : ''}${bh ? `<span class="sy warn">↓${bh} pull 필요</span>` : ''}` : '<span class="sy">GitHub와 같음</span>'; }
+  } else {
+    const n = S.remoteOnly.filter(x => reach(h).has(x)).length;
+    if (n) sy = `<span class="sy warn">내 컴퓨터에 없는 커밋 ${n}개</span>`;
+  }
+  return `<div class="br"><span class="bn" style="background:${remote ? WEB_COLOR : brColor(b)}">${remote ? 'origin/' : ''}${esc(b)}</span>
+    ${!remote && b === S.head ? '<span class="headmark">HEAD</span>' : ''}<span class="h">${h}</span>${sy}<span class="m">${esc(c.msg)}</span></div>`;
+}
+
+function nextHint() {
+  const l = headHash(), r = S.remote[S.head], M = S.merging;
+  if (M && M.files.some(n => S.work[n].some(MK))) return '빨간 충돌 파일에서 <b>남길 내용</b>을 골라 보세요.';
+  if (M && M.files.length) return '해결한 파일을 <code>add</code> 해서 Git에 알려 주세요.';
+  if (M) return '<code>git commit</code>으로 합치기를 마무리하세요.';
+  if (stagedNames().length) return '메시지를 쓰고 <code>git commit</code>으로 기록해 보세요.';
+  if (unstagedNames().length || untrackedNames().length) return '파일 카드의 <code>add</code>를 눌러 스테이징에 담아 보세요.';
+  if (r && count(r, l) && count(l, r)) return '<code>git push</code>를 먼저 눌러 보세요. 무슨 일이 생길까요?';
+  if (r && count(r, l)) return '<code>git pull</code>로 GitHub의 새 커밋을 받아 와 보세요.';
+  if (!r && S.head !== 'main') {
+    if (count(l, S.branches.main)) return '<code>git switch</code>로 main에 돌아가서 이 브랜치를 <code>git merge</code> 해 보세요. 또는 push로 GitHub에 올려도 돼요.';
+    return '이 브랜치에서 파일을 고치고 커밋해 보세요. 새 갈래가 그려져요.';
+  }
+  if (r && count(l, r)) return '<code>git push</code>로 GitHub에 올려 보세요.';
+  if (Object.keys(S.branches).length === 1) return '브랜치 이름을 쓰고 <code>git switch -c</code>로 새 갈래를 만들어 보세요.';
+  return '충돌을 보고 싶다면? <b>GitHub에서 README 고치기</b>를 누르고, 내 README에도 한 줄 써서 커밋한 뒤 <code>git pull</code> 해 보세요.';
+}
+
+function render(fresh) {
+  drawGraph(); drawDetail();
+  const M = S.merging, mb = $('mbar');
+  mb.className = 'mbar' + (M ? ' on' : '');
+  mb.innerHTML = M ? `<span>${esc(S.head)}에 ${esc(M.label)}을(를) 합치는 중 · ${M.files.length ? `남은 충돌 ${M.files.length}개: ${M.files.map(esc).join(', ')}` : '충돌 해결 끝, commit 하면 마무리돼요'}</span><button class="btn s" data-a="abort">git merge --abort</button>` : '';
+  $('where').innerHTML = `HEAD → <b>${esc(S.head)}</b> · ${headHash() || ''}`;
+  $('hint').innerHTML = '<b>다음엔</b>' + nextHint();
+  const ns = names();
+  $('work').innerHTML = ns.filter(n => n in S.work).map(fileCard).join('');
+  $('cWork').textContent = `변경 ${unstagedNames().length + untrackedNames().length}`;
+  const st = stagedNames().filter(n => !S.merging?.files.includes(n)), hd = snapOf(headHash());
+  $('stage').innerHTML = st.length ? st.map(n => {
+    const d = diff(hd[n], S.index[n]);
+    return `<div class="file"><div class="hd"><span class="nm">${esc(n)}</span><span class="badge b-staged">${n in hd ? '고침' : '새 파일'} +${d.add.length}${d.del.length ? ' −' + d.del.length : ''}</span></div>
+      <div class="diff">${d.add.slice(-3).map(l => `<div class="add">+ ${esc(l)}</div>`).join('')}</div>
+      <div class="acts"><button class="btn s" data-a="unstage" data-n="${esc(n)}">restore --staged</button></div></div>`;
+  }).join('') : '<div class="empty">아직 비어 있어요.<br>add 하면 여기에 담겨요.</div>';
+  $('cStage').textContent = `담김 ${st.length}`;
+  const bs = Object.keys(S.branches);
+  $('local').innerHTML = bs.map(b => branchRow(b, S.branches[b], false)).join('');
+  $('cLocal').textContent = `커밋 ${S.order.length - S.remoteOnly.length}`;
+  $('remote').innerHTML = Object.keys(S.remote).map(b => branchRow(b, S.remote[b], true)).join('') + '<p class="gnote">GitHub 웹에서 README를 고치면 여기에만 새 커밋이 생겨요.</p>';
+  $('cRemote').textContent = `브랜치 ${Object.keys(S.remote).length}`;
+  const sel = $('selBr'), keep = sel.value;
+  sel.innerHTML = bs.map(b => `<option value="${esc(b)}">${esc(b)}${b === S.head ? ' (지금)' : ''}</option>`).join('');
+  sel.value = bs.includes(keep) && keep !== S.head ? keep : (bs.find(b => b !== S.head) || S.head);
+  const e = S.logs[0], out = $('out');
+  out.className = 'out ' + (e.kind || '');
+  out.innerHTML = `<div><span class="p">$</span> ${esc(e.cmd)}</div>${e.out ? `<pre>${esc(e.out)}</pre>` : ''}<div class="tip">${esc(e.tip)}</div>`;
+  if (fresh) { out.classList.remove('flash'); void out.offsetWidth; out.classList.add('flash'); const g = $('gscroll'); g.scrollLeft = g.scrollWidth; }
+  $('cLog').textContent = `${S.logs.length}개`;
+  const old = S.logs.slice(1);
+  $('log').innerHTML = old.length ? old.map(x => `<div class="entry ${x.kind || ''}"><div class="c">$ ${esc(x.cmd)}</div><div class="t">${esc(x.tip)}</div></div>`).join('') : '<div class="entry">아직 기록이 없어요.</div>';
+}
+
+/* ---------- 이벤트 ---------- */
+const acts = { edit: editFile, add: addFile, restore, unstage, abort: abortMerge, ours: n => resolve(n, 'ours'), theirs: n => resolve(n, 'theirs'), both: n => resolve(n, 'both') };
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (b) acts[b.dataset.a](b.dataset.n);
+});
+const pick = e => { const g = e.target.closest('.c'); if (g) { S.sel = g.dataset.h; drawGraph(); drawDetail(); } };
+$('graph').addEventListener('click', pick);
+$('graph').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); } });
+$('bCommit').onclick = commit; $('bAddAll').onclick = addAll; $('bStatus').onclick = status; $('bNew').onclick = newFile;
+$('bAbort').onclick = abortMerge; $('bSwitchC').onclick = switchC; $('bSwitch').onclick = doSwitch; $('bMerge').onclick = doMerge;
+$('bPush').onclick = push; $('bPull').onclick = pull; $('bWeb').onclick = webEdit;
+$('bReset').onclick = () => { init(); };
+$('msg').addEventListener('keydown', e => { if (e.key === 'Enter') commit(); });
+$('bname').addEventListener('keydown', e => { if (e.key === 'Enter') switchC(); });
+new ResizeObserver(() => S && drawGraph()).observe($('gscroll'));
+
+/* ---------- 창 옮기기 ---------- */
+const desk = $('desk'), LKEY = 'git-playground-layout', DEF = ['graph', 'term', 'zones', 'log'];
+const blks = () => [...desk.children];
+function saveLayout() { try { localStorage.setItem(LKEY, JSON.stringify(blks().map(b => b.dataset.k))); } catch (e) {} }
+function applyLayout(order) { order.forEach(k => { const b = desk.querySelector(`[data-k="${k}"]`); if (b) desk.appendChild(b); }); }
+function flashBlk(b) { b.classList.remove('moved'); void b.offsetWidth; b.classList.add('moved'); }
+try { const o = JSON.parse(localStorage.getItem(LKEY) || 'null'); if (Array.isArray(o)) applyLayout(o); } catch (e) {}
+desk.addEventListener('click', e => {
+  const m = e.target.closest('[data-mv]');
+  if (!m) return;
+  const b = m.closest('.blk'), d = +m.dataset.mv, sib = d < 0 ? b.previousElementSibling : b.nextElementSibling;
+  if (!sib) return;
+  d < 0 ? desk.insertBefore(b, sib) : desk.insertBefore(sib, b);
+  saveLayout(); flashBlk(b); m.focus(); b.scrollIntoView({ block: 'nearest' });
+});
+let drag = null;
+desk.addEventListener('pointerdown', e => {
+  const g = e.target.closest('.grip');
+  if (!g || e.button > 0) return;
+  e.preventDefault();
+  drag = { b: g.closest('.blk'), id: e.pointerId };
+  g.setPointerCapture(e.pointerId);
+  drag.b.classList.add('dragging');
+});
+desk.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const y = e.clientY;
+  if (y < 70) scrollBy(0, -14); else if (y > innerHeight - 50) scrollBy(0, 14);
+  const others = blks().filter(b => b !== drag.b);
+  const before = others.find(b => { const r = b.getBoundingClientRect(); return y < r.top + r.height / 2; });
+  if (before) { if (drag.b.nextElementSibling !== before) desk.insertBefore(drag.b, before); }
+  else if (desk.lastElementChild !== drag.b) desk.appendChild(drag.b);
+});
+const endDrag = () => { if (!drag) return; drag.b.classList.remove('dragging'); flashBlk(drag.b); drag = null; saveLayout(); };
+desk.addEventListener('pointerup', endDrag);
+desk.addEventListener('pointercancel', endDrag);
+$('bLayout').onclick = () => { applyLayout(DEF); saveLayout(); blks().forEach(flashBlk); };
+
+const hot = window.claude?.hot;
+const start = d => { if (d && d.commits && d.order && d.logs?.length) { S = d; render(false); } else init(); };
+hot?.snapshot(() => S);
+if (hot?.ready) hot.ready(start); else start(hot?.data);
+}
+</script>
+</body>
+</html>
