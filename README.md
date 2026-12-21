@@ -31,6 +31,7 @@ add·commit·push·pull이 '어디서 어디로' 움직이는지 직접 눌러 �
 
 ## 기술
 
+- Claude를 활용한 바이브 코딩으로 만들었습니다.
 - `index.html` 한 파일(HTML·CSS·JavaScript), 빌드 도구·라이브러리 없음
 - 글꼴(IBM Plex, Galmuri)만 외부(Google Fonts, jsDelivr)에서 불러옴
 - 실제 Git을 단순화한 체험입니다. 여기서는 양쪽이 같은 파일을 서로 다르게 고치면 충돌로 보지만,
@@ -39,3 +40,5 @@ add·commit·push·pull이 '어디서 어디로' 움직이는지 직접 눌러 �
 ### 로컬에서 보기
 
 `index.html` 파일을 더블클릭하면 브라우저에서 바로 열립니다.
+
+> 이 페이지는 Claude를 활용한 바이브 코딩으로 만들었습니다.
